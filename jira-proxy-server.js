@@ -10,7 +10,7 @@ const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN || '';
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
 const OPENROUTER_API_URL = process.env.OPENROUTER_API_URL || 'https://openrouter.ai/api/v1/chat/completions';
-const DEFAULT_GEMINI_MODEL = 'deepseek/deepseek-v4.1-flash-1017';
+const DEFAULT_GEMINI_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 
 function sendJson(res, statusCode, body) {
   res.writeHead(statusCode, {
@@ -58,8 +58,8 @@ function isOpenRouterModel(model) {
 
 function resolveOpenRouterModel(rawModel) {
   const clean = typeof rawModel === 'string' ? rawModel.trim() : '';
-  if (clean === 'deepseek-v4.1-flash-1017') {
-    return 'deepseek/deepseek-v4.1-flash-1017';
+  if (clean === 'deepseek-v4.1-flash-1214') {
+    return 'deepseek/deepseek-v4.1-flash-1214';
   }
   if (clean === 'glm-5.3-flash') {
     return 'z-ai/glm-5.3-flash';
@@ -234,12 +234,18 @@ function buildGeminiPrompt({ issue, style, clarifyingAnswers = [] }) {
     '- Ensure output is actionable for engineering and QA teams.'
   ];
   const thirdPartyErrorRules = [
-    '- 3rd Party Error Mapping (when integrating external services / 3rd party APIs):',
+    '- 3rd Party Error Mapping & Error Code Pattern (when integrating external services / 3rd party APIs):',
+    '  Error code format (8 characters): [ErrorType:1][Channel:1][Domain:2][Service:2][RunningNumber:2] — e.g. D3010201, B3010201, B3020101.',
+    '  - Digit 1 Error Type: B = business rule violation → HTTP 422; D = 3rd party replied but unsuccessful and not handled by us → HTTP 500; E = no response / unreachable / general failure → HTTP 500.',
+    '  - Digit 2 Channel: 1 = ONEApp, 2 = Kept, 3 = UChoose, 4 = Go.',
+    '  - Digits 3-4 Domain: 01 = credit card, 02 = onboarding, 03 = common.',
+    '  - Digits 5-6 Service within the domain (UCHOOSE Service Code): Domain 01 (credit card): 01 = oneapp-creditcard-epr, 02 = oneapp-creditcard-ndid, 03 = oneapp-creditcard-naos-provider, 04 = oneapp-creditcard-billpayment, 05 = oneapp-creditcard-control, 06 = oneapp-creditcard-tc, 07 = oneapp-och-creditcard, 08 = oneapp-creditcard, 09 = oneapp-creditcard-history, 10 = oneapp-creditcard-billpayment-mpay, 11 = oneapp-creditcard-estatement, 12 = oneapp-creditcard-ncb-yearly, 13 = oneapp-creditcard-getcash, 14 = oneapp-creditcard-permline, 15 = oneapp-creditcard-atmpin, 16 = oneapp-creditcard-tempblock, 17 = oneapp-creditcard-activation; Domain 02 (onboarding): 01 = oneapp-onboarding-ndid, 02 = oneapp-onboarding-provider, 03 = oneapp-onboarding-sync-consent, 04 = oneapp-onboarding-credit-review, 05 = oneapp-onboarding-prescreen, 06 = oneapp-onboarding-application, 07 = oneapp-onboarding-campaign, 08 = oneapp-onboarding-customer, 09 = oneapp-onboarding-product, 10 = oneapp-onboarding-auth, 11 = oneapp-onboarding-master, 12 = oneapp-onboarding-workflow.',
+    '  - Digits 7-8 Error Running Number: sequential number for error codes within that service, starting at 01 and increasing by 1 for each new error.',
     '  Scenario 1: 3rd party returns HTTP 200 and response code = "00" → Frontend 200, Success.',
-    '  Scenario 2: 3rd party returns HTTP 200 but response code ≠ "00" with a handleable business case → Frontend 422, B (Business), error code B00xxxx (depends on case). Example: code "20" → handle per requirement.',
-    '  Scenario 3: 3rd party returns HTTP 200 but response code ≠ "00" and not handled → Frontend 500, D (Downstream return error), error code D00xxxx.',
-    '  Scenario 4: 3rd party down (timeout, connection refused, no response) → Frontend 500, E (Failure), error code E999999.',
-    '  Note: All scenarios return HTTP 200 from 3rd party but response code ≠ "00".',
+    '  Scenario 2: 3rd party returns HTTP 200 but response code ≠ "00" with a handleable business case → Frontend 422, B (Business), error code B<Channel><Domain><Service><Running> (e.g. B3010201). Example: code "20" → handle per requirement.',
+    '  Scenario 3: 3rd party returns HTTP 200 but response code ≠ "00" and not handled → Frontend 500, D (Downstream return error), error code D<Channel><Domain><Service><Running> (e.g. D3010201).',
+    '  Scenario 4: 3rd party down (timeout, connection refused, no response) → Frontend 500, E (Failure), error code E<Channel><Domain><Service><Running> (e.g. E3010201).',
+    '  Never return HTTP 200 to the frontend when response code ≠ "00".',
     '  Caution: map HTTP 503 → 500 when 3rd party is down; map HTTP 422, 503 → 500 when response code is not "00" and no handler exists.'
   ];
 

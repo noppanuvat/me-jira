@@ -27,9 +27,19 @@
 | # | สถานการณ์ | HTTP ที่ให้ Frontend | หมวด | Error Code |
 |---|---|---|---|---|
 | 1 | 3rd party ตอบ HTTP 200 และ `response code = "00"` | 200 | Success | – |
-| 2 | HTTP 200 แต่ `response code ≠ "00"` และมี business case ที่ handle ได้ | 422 | B (Business) | `B00xxxx` (ตาม case) |
-| 3 | HTTP 200 แต่ `response code ≠ "00"` และไม่ได้ handle | 500 | D (Downstream return error) | `D00xxxx` |
-| 4 | 3rd party down (timeout, connection refused, ไม่มี response) | 500 | E (Failure) | `E999999` |
+| 2 | HTTP 200 แต่ `response code ≠ "00"` และมี business case ที่ handle ได้ | 422 | B (Business) | `B<Channel><Domain><Service><Running>` เช่น `B3010201` |
+| 3 | HTTP 200 แต่ `response code ≠ "00"` และไม่ได้ handle | 500 | D (Downstream return error) | `D<Channel><Domain><Service><Running>` เช่น `D3010201` |
+| 4 | 3rd party down (timeout, connection refused, ไม่มี response) | 500 | E (Failure) | `E<Channel><Domain><Service><Running>` เช่น `E3010201` |
+
+**Error code prefix (8 ตัวอักษร): `[ErrorType][Channel][Domain:2][Service:2][RunningNumber:2]`**
+
+- ตัวที่ 1 — Error Type: `B` / `D` / `E`
+- ตัวที่ 2 — Channel: `1` = ONEApp, `2` = Kept, `3` = UChoose, `4` = Go
+- ตัวที่ 3-4 — Domain: `01` = credit card, `02` = onboarding, `03` = common
+- ตัวที่ 5-6 — Service within domain (UCHOOSE Service Code)
+  - Credit card (01): `01` oneapp-creditcard-epr, `02` oneapp-creditcard-ndid, `03` oneapp-creditcard-naos-provider, `04` oneapp-creditcard-billpayment, `05` oneapp-creditcard-control, `06` oneapp-creditcard-tc, `07` oneapp-och-creditcard, `08` oneapp-creditcard, `09` oneapp-creditcard-history, `10` oneapp-creditcard-billpayment-mpay, `11` oneapp-creditcard-estatement, `12` oneapp-creditcard-ncb-yearly, `13` oneapp-creditcard-getcash, `14` oneapp-creditcard-permline, `15` oneapp-creditcard-atmpin, `16` oneapp-creditcard-tempblock, `17` oneapp-creditcard-activation
+  - Onboarding (02): `01` oneapp-onboarding-ndid, `02` oneapp-onboarding-provider, `03` oneapp-onboarding-sync-consent, `04` oneapp-onboarding-credit-review, `05` oneapp-onboarding-prescreen, `06` oneapp-onboarding-application, `07` oneapp-onboarding-campaign, `08` oneapp-onboarding-customer, `09` oneapp-onboarding-product, `10` oneapp-onboarding-auth, `11` oneapp-onboarding-master, `12` oneapp-onboarding-workflow
+- ตัวที่ 7-8 — Error Running Number: เลขลำดับภายใน service นั้น เริ่มที่ `01` และ ++1 ต่อ error ใหม่
 
 **หลักการจำง่าย**
 
@@ -138,7 +148,7 @@ curl http://localhost:8787/health
     "parentDescription": "Parent description"
   },
   "style": "frontend",
-  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "model": "deepseek/deepseek-v4.1-flash-1214",
   "clarifyingAnswers": [
     { "question": "ต้องรองรับกรณี x ไหม?", "answer": "ต้องรองรับ" }
   ]
@@ -154,7 +164,7 @@ curl http://localhost:8787/health
 {
   "ok": true,
   "style": "frontend",
-  "modelUsed": "deepseek/deepseek-v4.1-flash-1017",
+  "modelUsed": "deepseek/deepseek-v4.1-flash-1214",
   "spec": {
     "storyPoints": 3,
     "summary": "...",
